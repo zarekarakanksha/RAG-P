@@ -1,277 +1,227 @@
- <div align="center">
 
-<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-<img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
-<img src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white" />
-<img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
-<img src="https://img.shields.io/badge/Valkey-6B4FBB?style=for-the-badge&logo=redis&logoColor=white" />
-<img src="https://img.shields.io/badge/Sentence_Transformers-FFB000?style=for-the-badge&logo=huggingface&logoColor=black" />
+<div align="center">
 
 # RAG-P
+### Document-Based Retrieval-Augmented Generation with Semantic Caching
 
-### *Document-Based Retrieval-Augmented Generation Pipeline*
+<img src="https://img.shields.io/badge/Python-3.14-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+<img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+<img src="https://img.shields.io/badge/Groq-LLM-orange?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Valkey-Storage%20%26%20Caching-7B2D8E?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Sentence%20Transformers-Embeddings-yellow?style=for-the-badge" />
 
-**Upload. Retrieve. Understand. Generate.**
-
-A PDF-based question-answering application powered by semantic retrieval and LLM integration.
+**A RAG application featuring semantic caching, similarity-based document retrieval, and TTL-based cache management to reduce redundant LLM calls and improve response efficiency.**
 
 </div>
 
 ---
 
-## The Problem
+## Overview
 
-Traditional LLM applications can generate answers without referencing the user's actual documents.
+RAG-P is a document question-answering application that combines Retrieval-Augmented Generation (RAG) with **semantic caching**.
 
-This creates challenges when users need accurate, document-specific information.
+Users can upload PDF documents and ask questions based on their content. The system extracts text, generates embeddings, and stores document chunks in Valkey.
 
-**RAG-P addresses this by combining document retrieval with LLM-generated responses.**
+Its key feature is semantic caching: instead of generating a new LLM response for every query, the application checks whether a semantically similar query has already been answered. If a sufficiently similar cached response exists, it is reused; otherwise, relevant document chunks are retrieved and Groq generates a new response.
 
-Instead of sending questions directly to an LLM, the application:
-
-- Extracts text from uploaded PDF documents.
-- Splits documents into smaller chunks.
-- Generates semantic embeddings.
-- Retrieves relevant chunks based on query similarity.
-- Uses the retrieved context to generate answers through Groq.
-
----
-
-## What's in This Repository
-
-A document-based **Retrieval-Augmented Generation application** built using FastAPI, Redis/Valkey, Sentence Transformers and Groq.
-
-```text
-RAG-P/
-│
-├── rag/
-│   ├── config.py       ← Application settings and service clients
-│   ├── pipeline.py     ← PDF ingestion, retrieval, caching and memory
-│   └── main.py         ← FastAPI endpoints
-│
-├── .env.example        ← Environment variable template
-├── .gitignore
-├── docker-compose.yml  ← Local Redis-compatible service configuration
-├── pyproject.toml      ← Python project dependencies
-└── README.md
-```
-
----
-
-## Architecture
-
-```text
-             PDF Upload
-                  |
-                  v
-          FastAPI Application
-                  |
-                  v
-          PDF Text Extraction
-                  |
-                  v
-            Text Chunking
-                  |
-                  v
-       Sentence Transformer
-          (Embeddings)
-                  |
-                  v
-           Redis / Valkey
-          Document Storage
-
-
-           User Question
-                  |
-                  v
-           Query Embedding
-                  |
-                  v
-         Semantic Cache Lookup
-                  |
-             Cache Miss
-                  |
-                  v
-          Similarity Retrieval
-                  |
-                  v
-         Relevant Document Chunks
-                  |
-                  v
-              Groq LLM
-                  |
-                  v
-           Generated Answer
-```
-
----
+Valkey also manages document storage, conversation history, rate limiting, and TTL-based expiration.
 
 ## Key Features
 
 | Feature | Description |
 |---|---|
-| PDF Ingestion | Extracts and processes uploaded PDF documents |
-| Text Chunking | Splits documents into manageable text segments |
-| Embeddings | Converts text into numerical vector representations |
-| Semantic Retrieval | Finds relevant document chunks using similarity |
-| LLM Integration | Generates contextual answers using Groq |
-| Semantic Caching | Caches query responses in Redis |
-| Session Memory | Maintains conversational context |
-| Rate Limiting | Controls API request frequency |
-| REST API | Exposes functionality through FastAPI |
+| Semantic Caching | Reuses responses for semantically similar queries to avoid redundant LLM calls |
+| PDF Ingestion | Extracts text and splits documents into manageable chunks |
+| Embedding Generation | Generates document and query embeddings using Sentence Transformers |
+| Valkey Storage | Stores document chunks and their embeddings |
+| Similarity-Based Retrieval | Retrieves relevant document chunks using cosine similarity |
+| LLM Response Generation | Generates contextual answers using Groq |
+| TTL Management | Automatically expires cached responses, session memory, and rate-limit counters |
+| Session Memory | Maintains conversation history using session IDs |
+| Rate Limiting | Controls request frequency using time-based counters |
+| Corpus Versioning | Separates cached responses across document collection updates |
 
----
+## Architecture
+
+```text
+                  PDF Upload
+                      |
+                      v
+               Text Extraction
+                      |
+                      v
+                   Chunking
+                      |
+                      v
+             Embedding Generation
+                      |
+                      v
+               Valkey Storage
+                      |
+                      |
+User Query -----------+
+     |
+     v
+Query Embedding
+     |
+     v
+Semantic Cache Lookup
+     |
+     +------ Cache Hit ------> Cached Response
+     |                              |
+     |                              v
+     |                         Session Memory
+     |
+     +------ Cache Miss
+                  |
+                  v
+           Document Retrieval
+                  |
+                  v
+           Cosine Similarity
+                  |
+                  v
+           Top-k Relevant Chunks
+                  |
+                  v
+               Groq LLM
+                  |
+                  v
+           Generated Response
+                  |
+                  v
+          Cache & Session Storage
+```
+
+## Semantic Caching & TTL Management
+
+Valkey powers the semantic caching layer, helping reduce unnecessary LLM calls and repeated response generation.
+
+- **Embedding-Based Matching:** Compares query embeddings with previously cached query embeddings using cosine similarity.
+- **Cache Reuse:** Returns an existing response when a sufficiently similar cached query is found.
+- **TTL Expiration:** Automatically expires cached entries after a configurable duration.
+- **Cache Refresh:** Refreshes the TTL when an existing cached response is reused.
+- **Corpus Versioning:** Keeps cached responses associated with the current document collection version.
+
+Valkey also manages session memory and rate-limiting counters using TTL-based expiration.
+
+## Valkey Storage Layer
+
+Valkey acts as the in-memory data store for the application.
+
+| Component | Purpose |
+|---|---|
+| Document Chunks | Stores extracted PDF text |
+| Embeddings | Stores vector representations of document chunks |
+| Semantic Cache | Stores query embeddings and generated responses |
+| Session Memory | Stores conversation messages by session ID |
+| Rate Limiting | Tracks request counts with automatic expiration |
+| Corpus Version | Tracks document collection updates |
+
+Document embeddings are currently retrieved and compared using cosine similarity in Python rather than a native Valkey vector-search index.
 
 ## Tech Stack
 
-<div align="center">
-
 ### Backend
+<img src="https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white" />
+<img src="https://img.shields.io/badge/FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white" />
+<img src="https://img.shields.io/badge/Uvicorn-4051B5?style=flat-square" />
 
-<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-<img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
-
-### AI & Machine Learning
-
-<img src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white" />
-<img src="https://img.shields.io/badge/Sentence_Transformers-FFB000?style=for-the-badge&logo=huggingface&logoColor=black" />
-<img src="https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white" />
+### AI / ML
+<img src="https://img.shields.io/badge/Groq-LLM-orange?style=flat-square" />
+<img src="https://img.shields.io/badge/Sentence%20Transformers-Embeddings-yellow?style=flat-square" />
+<img src="https://img.shields.io/badge/NumPy-013243?style=flat-square&logo=numpy&logoColor=white" />
 
 ### Database & Caching
+<img src="https://img.shields.io/badge/Valkey-7B2D8E?style=flat-square" />
+<img src="https://img.shields.io/badge/Redis%20Protocol-Compatible-red?style=flat-square&logo=redis&logoColor=white" />
 
-<img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
-<img src="https://img.shields.io/badge/Valkey-6B4FBB?style=for-the-badge&logo=redis&logoColor=white" />
+### Tools
+<img src="https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white" />
+<img src="https://img.shields.io/badge/Git-F05032?style=flat-square&logo=git&logoColor=white" />
+<img src="https://img.shields.io/badge/GitHub-181717?style=flat-square&logo=github&logoColor=white" />
 
-### API & Development Tools
+## Project Structure
 
-<img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" />
-<img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
+```text
+RAG-P/
+│
+├── rag/
+│   ├── main.py
+│   ├── pipeline.py
+│   └── config.py
+│
+├── .env.example
+├── .gitignore
+├── docker-compose.yml
+├── pyproject.toml
+└── README.md
+```
 
-</div>
+## Getting Started
 
-| Component | Technology |
-|---|---|
-| Backend | FastAPI |
-| LLM Provider | Groq API |
-| Language Model | Llama 3.3 70B Versatile |
-| Embedding Model | all-MiniLM-L6-v2 |
-| Vector Similarity | NumPy |
-| PDF Extraction | PyPDF |
-| Storage & Caching | Redis / Valkey |
-| API Documentation | Swagger UI |
-
----
-
-## Quick Start
-
-### 1. Clone the repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/zarekarakanksha/RAG-P.git
 cd RAG-P
 ```
 
-### 2. Create a virtual environment
+### 2. Create a Virtual Environment
 
 ```bash
 python -m venv .venv
 ```
 
-Activate on Windows:
-
-```powershell
-.venv\Scripts\activate
-```
-
-### 3. Install dependencies
+### 3. Install Dependencies
 
 ```bash
 pip install -e .
 ```
 
-### 4. Configure environment variables
+### 4. Configure Environment Variables
 
-Create a `.env` file in the project root using `.env.example`.
+Create a `.env` file in the project root:
 
 ```env
-GROQ_API_KEY=your_groq_api_key
+GROQ_API_KEY=your_groq_api_key_here
 REDIS_URL=redis://localhost:6379
 ```
 
-### 5. Start Redis / Valkey
-
-Ensure a Redis-compatible service is running locally on port 6379.
-
-If using Docker Compose, verify the configuration and start the service:
+### 5. Start Valkey
 
 ```bash
 docker compose up -d
 ```
 
-### 6. Start FastAPI
+### 6. Run the Application
 
 ```bash
-python -m uvicorn rag.main:app --reload
+uvicorn rag.main:app --reload
 ```
 
-### 7. Open Swagger UI
+Access the interactive API documentation:
 
-```text
 http://127.0.0.1:8000/docs
-```
-
-Upload a PDF and start asking questions about its contents.
-
----
 
 ## API Endpoints
 
 | Endpoint | Method | Description |
 |---|---|---|
-| `/ingest` | POST | Upload and process PDF documents |
-| `/query` | POST | Ask questions about uploaded documents |
-| `/health` | GET | Check application health |
-| `/stats` | GET | View application statistics |
-
----
-
-## Learning Outcomes
-
-- Understanding Retrieval-Augmented Generation architecture.
-- Implementing PDF ingestion and text chunking.
-- Generating embeddings using Sentence Transformers.
-- Performing semantic similarity-based retrieval.
-- Integrating LLM APIs into backend applications.
-- Implementing Redis-based caching and session storage.
-- Building REST APIs using FastAPI.
-- Exploring infrastructure considerations for AI applications.
-
----
+| `/health` | GET | Checks application health |
+| `/ingest` | POST | Uploads and processes PDF documents |
+| `/query` | POST | Asks questions about uploaded documents |
+| `/stats` | GET | Retrieves application statistics |
 
 ## Future Improvements
 
-- BetterDB integration for Redis observability and performance monitoring.
-- Improved retrieval accuracy and relevance filtering.
-- Document-level metadata filtering.
-- Evaluation of retrieval quality and generated responses.
-- Enhanced monitoring and performance optimization.
+- Native Valkey vector search and indexing.
+- BetterDB integration for observability and monitoring.
+- Improved retrieval and ranking strategies.
+- Production deployment and performance optimization.
 
----
+## Acknowledgements
 
-## Credits & Inspiration
+Inspired by RAG implementation tutorials and learning resources from **Krish Naik Academy × BetterDB**.
 
-This project was inspired by the RAG infrastructure and observability concepts demonstrated in the **Krish Naik Academy × BetterDB** tutorial.
-
-The tutorial provided inspiration for exploring Redis infrastructure in RAG applications, semantic caching, session memory, rate limiting and observability.
-
-This repository contains my implementation and modifications as a learning project. BetterDB observability integration is planned as a future enhancement.
-
----
-
-<div align="center">
-
-**Developed by Akanksha Zarekar**
-
-[GitHub](https://github.com/zarekarakanksha)
-
-</div>
+This project was developed as a hands-on implementation to explore Retrieval-Augmented Generation, semantic caching, vector embeddings, in-memory data storage, and LLM-powered applications.
