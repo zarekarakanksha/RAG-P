@@ -1,21 +1,19 @@
-<br><div align="center">
+ <div align="center">
 
-<img src="https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white" />
-<img src="https://img.shields.io/badge/FastAPI-0.120-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
-<img src="https://img.shields.io/badge/Redis-Upstash%20%7C%20Valkey-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
-<img src="https://img.shields.io/badge/OpenAI-GPT--4o--mini-412991?style=for-the-badge&logo=openai&logoColor=white" />
-<img src="https://img.shields.io/badge/Claude%20Code-MCP%20Ready-8B5CF6?style=for-the-badge" />
-<img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" />
+<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+<img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+<img src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white" />
+<img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
+<img src="https://img.shields.io/badge/Valkey-6B4FBB?style=for-the-badge&logo=redis&logoColor=white" />
+<img src="https://img.shields.io/badge/Sentence_Transformers-FFB000?style=for-the-badge&logo=huggingface&logoColor=black" />
 
-# BetterDB × Krish Naik Academy
+# RAG-P
 
-### *AI Infrastructure Observability — RAG Pipeline Demo*
+### *Document-Based Retrieval-Augmented Generation Pipeline*
 
-**"Your AI App's Redis is Broken — And You Don't Know It"**
+**Upload. Retrieve. Understand. Generate.**
 
-*A collaboration between [BetterDB](https://betterdb.com) and [Krish Naik](https://www.youtube.com/@krishnaik06)*
-
-[📺 Watch the Video](https://www.youtube.com/watch?v=Wh3k3CelSbQ) · [📖 Full Step-by-Step Guide](step-by-step.md) · [🌐 BetterDB](https://betterdb.com)
+A PDF-based question-answering application powered by semantic retrieval and LLM integration.
 
 </div>
 
@@ -23,222 +21,257 @@
 
 ## The Problem
 
-You ship a RAG pipeline. It uses Redis for semantic caching, agent memory, and rate limiting. Three weeks later:
+Traditional LLM applications can generate answers without referencing the user's actual documents.
 
-- A LangChain agent runs overnight — **10,000 HSET commands** on one session key
-- Your semantic cache grows to **450 MB** — nobody set TTLs
-- Someone hits your LLM rate limiter **10,000+ times in 30 seconds**
-- RAG pipeline p95 latency creeps up — **HGETALL is the bottleneck**, invisible in aggregate
+This creates challenges when users need accurate, document-specific information.
 
-You open CloudWatch. You see a spike. **The Redis slowlog is already overwritten** — 128 entries, gone in 0.1 seconds at 1,000 cmd/s.
+**RAG-P addresses this by combining document retrieval with LLM-generated responses.**
 
-**BetterDB persists everything. Query it hours later, in plain English, from Claude Code.**
+Instead of sending questions directly to an LLM, the application:
+
+- Extracts text from uploaded PDF documents.
+- Splits documents into smaller chunks.
+- Generates semantic embeddings.
+- Retrieves relevant chunks based on query similarity.
+- Uses the retrieved context to generate answers through Groq.
 
 ---
 
-## What's in This Repo
+## What's in This Repository
 
-A minimal **FastAPI RAG application** that generates real Redis keys so BetterDB has actual data to monitor — no fake seeding, no mock data.
+A document-based **Retrieval-Augmented Generation application** built using FastAPI, Redis/Valkey, Sentence Transformers and Groq.
 
-```
-betterdb-yt-collab/
+```text
+RAG-P/
+│
 ├── rag/
-│   ├── config.py       ← pydantic-settings + Redis + OpenAI clients
-│   ├── pipeline.py     ← ingest, retrieve, semantic cache, rate limit, session
-│   └── main.py         ← FastAPI: POST /ingest  POST /query  GET /stats  GET /health
-├── docker-compose.yml  ← local Valkey (alternative to Upstash)
-├── step-by-step.md     ← full demo walkthrough with all commands
-├── .env.example        ← credential template
-└── pyproject.toml      ← Python dependencies
+│   ├── config.py       ← Application settings and service clients
+│   ├── pipeline.py     ← PDF ingestion, retrieval, caching and memory
+│   └── main.py         ← FastAPI endpoints
+│
+├── .env.example        ← Environment variable template
+├── .gitignore
+├── docker-compose.yml  ← Local Redis-compatible service configuration
+├── pyproject.toml      ← Python project dependencies
+└── README.md
 ```
 
 ---
 
-## Redis Key Patterns Generated
+## Architecture
 
-| Key Pattern | Written by | TTL | BetterDB Feature |
-|---|---|---|---|
-| `rag:doc:{sha256}` | `POST /ingest` | **None — the bug** | Feature 2, 5 |
-| `semantic_cache:{md5}` | `POST /query` | **None — the bug** | Feature 2 |
-| `rate_limit:user_{id}:minute` | `POST /query` | 60s ✓ | Feature 4 |
-| `rate_limit:user_{id}:hour` | `POST /query` | 3600s ✓ | Feature 4 |
-| `langchain:memory:session:{id}` | `POST /query` | **None — the bug** | Feature 3 |
+```text
+             PDF Upload
+                  |
+                  v
+          FastAPI Application
+                  |
+                  v
+          PDF Text Extraction
+                  |
+                  v
+            Text Chunking
+                  |
+                  v
+       Sentence Transformer
+          (Embeddings)
+                  |
+                  v
+           Redis / Valkey
+          Document Storage
+
+
+           User Question
+                  |
+                  v
+           Query Embedding
+                  |
+                  v
+         Semantic Cache Lookup
+                  |
+             Cache Miss
+                  |
+                  v
+          Similarity Retrieval
+                  |
+                  v
+         Relevant Document Chunks
+                  |
+                  v
+              Groq LLM
+                  |
+                  v
+           Generated Answer
+```
+
+---
+
+## Key Features
+
+| Feature | Description |
+|---|---|
+| PDF Ingestion | Extracts and processes uploaded PDF documents |
+| Text Chunking | Splits documents into manageable text segments |
+| Embeddings | Converts text into numerical vector representations |
+| Semantic Retrieval | Finds relevant document chunks using similarity |
+| LLM Integration | Generates contextual answers using Groq |
+| Semantic Caching | Caches query responses in Redis |
+| Session Memory | Maintains conversational context |
+| Rate Limiting | Controls API request frequency |
+| REST API | Exposes functionality through FastAPI |
+
+---
+
+## Tech Stack
+
+<div align="center">
+
+### Backend
+
+<img src="https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white" />
+<img src="https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white" />
+
+### AI & Machine Learning
+
+<img src="https://img.shields.io/badge/Groq-F55036?style=for-the-badge&logo=groq&logoColor=white" />
+<img src="https://img.shields.io/badge/Sentence_Transformers-FFB000?style=for-the-badge&logo=huggingface&logoColor=black" />
+<img src="https://img.shields.io/badge/NumPy-013243?style=for-the-badge&logo=numpy&logoColor=white" />
+
+### Database & Caching
+
+<img src="https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white" />
+<img src="https://img.shields.io/badge/Valkey-6B4FBB?style=for-the-badge&logo=redis&logoColor=white" />
+
+### API & Development Tools
+
+<img src="https://img.shields.io/badge/Swagger-85EA2D?style=for-the-badge&logo=swagger&logoColor=black" />
+<img src="https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white" />
+
+</div>
+
+| Component | Technology |
+|---|---|
+| Backend | FastAPI |
+| LLM Provider | Groq API |
+| Language Model | Llama 3.3 70B Versatile |
+| Embedding Model | all-MiniLM-L6-v2 |
+| Vector Similarity | NumPy |
+| PDF Extraction | PyPDF |
+| Storage & Caching | Redis / Valkey |
+| API Documentation | Swagger UI |
 
 ---
 
 ## Quick Start
 
-### 1. Install dependencies
+### 1. Clone the repository
 
 ```bash
-uv venv --python 3.12 && source .venv/bin/activate
-uv pip install fastapi uvicorn pypdf numpy pydantic-settings python-multipart openai redis python-dotenv
+git clone https://github.com/zarekarakanksha/RAG-P.git
+cd RAG-P
 ```
 
-### 2. Configure .env
+### 2. Create a virtual environment
 
 ```bash
-cp .env.example .env
-# Fill in: OPENAI_API_KEY, REDIS_URL, BETTERDB_TOKEN
+python -m venv .venv
 ```
 
-**Option A — Upstash Redis (cloud, zero infra):**
-```dotenv
-REDIS_URL=rediss://default:YOUR_TOKEN@quiet-flea-79665.upstash.io:6379
+Activate on Windows:
+
+```powershell
+.venv\Scripts\activate
 ```
 
-**Option B — Local Valkey (Docker, better for slowlog demo):**
-```dotenv
+### 3. Install dependencies
+
+```bash
+pip install -e .
+```
+
+### 4. Configure environment variables
+
+Create a `.env` file in the project root using `.env.example`.
+
+```env
+GROQ_API_KEY=your_groq_api_key
 REDIS_URL=redis://localhost:6379
 ```
-```bash
-docker-compose up -d   # start Valkey
-docker-compose ps      # health check
-```
 
-### 3. Connect Redis to BetterDB cloud
+### 5. Start Redis / Valkey
 
-BetterDB → Manage Connections → + Add Connection → Via Agent → copy token.
+Ensure a Redis-compatible service is running locally on port 6379.
 
-**Upstash:**
-```bash
-docker run -d --name betterdb-agent \
-  -e VALKEY_HOST=quiet-flea-79665.upstash.io \
-  -e VALKEY_PORT=6379 \
-  -e VALKEY_TLS=true \
-  -e VALKEY_USERNAME=default \
-  -e VALKEY_PASSWORD=YOUR_UPSTASH_TOKEN \
-  -e BETTERDB_CLOUD_URL=wss://betterdb-test1.app.betterdb.com/agent/ws \
-  -e BETTERDB_TOKEN=YOUR_BETTERDB_AGENT_TOKEN \
-  betterdb/agent:latest
-```
-
-**Local Valkey:**
-```bash
-docker run -d --name betterdb-agent-local \
-  -e VALKEY_HOST=host.docker.internal \
-  -e VALKEY_PORT=6379 \
-  -e BETTERDB_CLOUD_URL=wss://betterdb-test1.app.betterdb.com/agent/ws \
-  -e BETTERDB_TOKEN=YOUR_BETTERDB_AGENT_TOKEN \
-  betterdb/agent:latest
-```
-
-### 4. Start FastAPI
+If using Docker Compose, verify the configuration and start the service:
 
 ```bash
-uvicorn rag.main:app --reload --port 8000
+docker compose up -d
 ```
 
-### 5. Ingest a PDF
+### 6. Start FastAPI
 
 ```bash
-curl -F "file=@BetterDB_YouTube_Proposal.pdf" \
-     -H "X-User-ID: demo" \
-     http://localhost:8000/ingest
+python -m uvicorn rag.main:app --reload
 ```
 
-### 6. Query
+### 7. Open Swagger UI
 
-```bash
-curl -X POST http://localhost:8000/query \
-     -H "Content-Type: application/json" \
-     -H "X-User-ID: demo" \
-     -d '{"query": "What is BetterDB?", "session_id": "default"}'
+```text
+http://127.0.0.1:8000/docs
 ```
+
+Upload a PDF and start asking questions about its contents.
 
 ---
 
-## 5 BetterDB Features Demonstrated
+## API Endpoints
 
-### Feature 1 — MCP Server: Debug in Plain English
-
-Ask Claude Code questions — BetterDB answers from real Redis data:
-
-```
-"What are the slowest commands in the last 24h?"
-"Show me memory breakdown by namespace"
-"Who are the top clients by command count?"
-"Show me any anomalies detected"
-```
-
-### Feature 2 — Semantic Cache TTL Bug
-
-After `/ingest` + `/query`:
-- `rag:doc:*` — 21 keys, ~31 KB each, **w/TTL = 0**
-- `semantic:cache:*` — 1+ keys, ~31 KB each, **w/TTL = 0**
-
-Memory grows unbounded. No CloudWatch alert fires.
-
-**Fix:** `r.expire(cache_key, 604800)` — 7 days TTL.
-
-### Feature 3 — Agent Memory Runaway
-
-Run multiple queries with the same `session_id`:
-- Key count stays **1** (one HASH key)
-- Memory grows per query: 850B → 2KB → 4KB → ...
-- **w/TTL = 0** — grows forever
-
-### Feature 4 — Rate Limiter Burst Detection
-
-Fire 20 parallel requests — queries 11–20 return `HTTP 429`:
-
-```bash
-curl ... &
-curl ... &
-# × 20
-wait && echo "done"
-```
-
-See full burst command in [step-by-step.md](step-by-step.md) Section 6.
-
-### Feature 5 — HGETALL Latency Attribution
-
-```
-Per-key HGETALL (Upstash):     avg=264ms   p95=272ms
-Full scan 21 keys (Upstash):   ~6000ms     ← Redis is the bottleneck
-Full scan 21 keys (local):     ~5ms        ← 1200× faster
-```
-
-**Fix:** Pipeline all HGETALLs into one round-trip: `~6000ms → ~300ms`.
+| Endpoint | Method | Description |
+|---|---|---|
+| `/ingest` | POST | Upload and process PDF documents |
+| `/query` | POST | Ask questions about uploaded documents |
+| `/health` | GET | Check application health |
+| `/stats` | GET | View application statistics |
 
 ---
 
-## Full Walkthrough
+## Learning Outcomes
 
-See **[step-by-step.md](step-by-step.md)** for:
-- All curl commands
-- All Claude Code MCP questions
-- Both Upstash and local Valkey setup
-- Troubleshooting guide
-- Before/after fix comparisons
-
----
-
-## Stack
-
-| Component | Choice |
-|---|---|
-| API | FastAPI 0.120 |
-| LLM | OpenAI gpt-4o-mini |
-| Embeddings | text-embedding-3-small |
-| Redis (cloud) | Upstash Redis |
-| Redis (local) | Valkey 8.1 (Docker) |
-| Observability | BetterDB cloud + agent |
-| MCP | BetterDB MCP → Claude Code |
-| Package manager | uv |
+- Understanding Retrieval-Augmented Generation architecture.
+- Implementing PDF ingestion and text chunking.
+- Generating embeddings using Sentence Transformers.
+- Performing semantic similarity-based retrieval.
+- Integrating LLM APIs into backend applications.
+- Implementing Redis-based caching and session storage.
+- Building REST APIs using FastAPI.
+- Exploring infrastructure considerations for AI applications.
 
 ---
 
-## License
+## Future Improvements
 
-MIT — free to use, modify, distribute.
+- BetterDB integration for Redis observability and performance monitoring.
+- Improved retrieval accuracy and relevance filtering.
+- Document-level metadata filtering.
+- Evaluation of retrieval quality and generated responses.
+- Enhanced monitoring and performance optimization.
+
+---
+
+## Credits & Inspiration
+
+This project was inspired by the RAG infrastructure and observability concepts demonstrated in the **Krish Naik Academy × BetterDB** tutorial.
+
+The tutorial provided inspiration for exploring Redis infrastructure in RAG applications, semantic caching, session memory, rate limiting and observability.
+
+This repository contains my implementation and modifications as a learning project. BetterDB observability integration is planned as a future enhancement.
 
 ---
 
 <div align="center">
 
-**Built by [Krish Naik](https://github.com/krishnaik06) in collaboration with [BetterDB](https://betterdb.com)**
+**Developed by Akanksha Zarekar**
 
-[🌐 betterdb.com](https://betterdb.com) · [📺 Krish Naik Academy](https://www.youtube.com/@krishnaik06)
+[GitHub](https://github.com/zarekarakanksha)
 
 </div>
