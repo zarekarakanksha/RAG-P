@@ -1,34 +1,40 @@
-# Environment
+
+# Environment and secrets
 .env
 .env.local
 .env.*.local
 
 # Python
 .venv/
+venv/
 __pycache__/
-*.pyc
-*.pyo
-*.pyd
+*.py[cod]
 *.egg-info/
 dist/
 build/
 
 # Node
 node_modules/
-package-lock.json
 
-# Jupyter (not used in current setup)
+# Jupyter
 *.ipynb
 .jupyter/
 .ipynb_checkpoints/
 
-# macOS
+# macOS / Windows
 .DS_Store
+Thumbs.db
 
-# Secrets / PDFs
-BetterDB_YouTube_Proposal.pdf
+# Personal documents and PDFs
+*.pdf
+
+# Logs and temporary files
+*.log
+.pytest_cache/
+.mypy_cache/
 
 # Claude Code
-.claude/*
-scripts/*
+.claude/
+
+# Project-specific files
 BetterDB.md

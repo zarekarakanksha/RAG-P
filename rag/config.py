@@ -1,28 +1,39 @@
+
 from __future__ import annotations
 
 import redis as redis_lib
-from openai import AsyncOpenAI
+from groq import AsyncGroq
+from sentence_transformers import SentenceTransformer
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=".env", case_sensitive=False, extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        case_sensitive=False,
+        extra="ignore"
+    )
 
-    openai_api_key: SecretStr
+    groq_api_key: SecretStr
+
     redis_url: str = "redis://localhost:6379"
-    openai_model: str = "gpt-4o-mini"
-    embedding_model: str = "text-embedding-3-small"
+    groq_model: str = "qwen/qwen3.8-27b"
+    embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
+
     chunk_size: int = 500
     chunk_overlap: int = 50
     cache_threshold: float = 0.85
+    cache_ttl_seconds: int = 604800
+    session_ttl_seconds: int = 86400
     rate_limit_minute: int = 10
     rate_limit_hour: int = 100
 
 
 _settings: Settings | None = None
 _redis: redis_lib.Redis | None = None
-_openai: AsyncOpenAI | None = None
+_groq: AsyncGroq | None = None
+_embedding_model: SentenceTransformer | None = None
 
 
 def get_settings() -> Settings:
@@ -35,12 +46,26 @@ def get_settings() -> Settings:
 def get_redis() -> redis_lib.Redis:
     global _redis
     if _redis is None:
-        _redis = redis_lib.from_url(get_settings().redis_url, decode_responses=True)
+        _redis = redis_lib.from_url(
+            get_settings().redis_url,
+            decode_responses=True
+        )
     return _redis
 
 
-def get_openai() -> AsyncOpenAI:
-    global _openai
-    if _openai is None:
-        _openai = AsyncOpenAI(api_key=get_settings().openai_api_key.get_secret_value())
-    return _openai
+def get_groq() -> AsyncGroq:
+    global _groq
+    if _groq is None:
+        _groq = AsyncGroq(
+            api_key=get_settings().groq_api_key.get_secret_value()
+        )
+    return _groq
+
+
+def get_embedding_model() -> SentenceTransformer:
+    global _embedding_model
+    if _embedding_model is None:
+        _embedding_model = SentenceTransformer(
+            get_settings().embedding_model
+        )
+    return _embedding_model
